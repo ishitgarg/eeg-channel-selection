@@ -1,0 +1,15 @@
+# torch / torchvision are installed separately from the CUDA index:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+numpy
+scipy
+mne                 # standard_1005 montage -> electrode coordinates
+transformers        # CLIP ViT-H/14 image encoder (the IP-Adapter one)
+diffusers           # frozen Stable Diffusion 1.5 + IP-Adapter
+accelerate
+safetensors
+huggingface_hub
+torchmetrics[image] # FID, SSIM, LPIPS
+matplotlib
+pandas
+Pillow
+tqdm
