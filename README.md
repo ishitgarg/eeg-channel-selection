@@ -127,5 +127,5 @@ cd src
 
 ## Team
 
-Kenpreet Singh Thukral (leader), Ishit Garg, Aryan Saini, Kavish Jakhu, Yashodhan.
+Kenpreet Singh Thukral, Ishit Garg, Aryan Saini, Kavish Jakhu, Yashodhan.
 Mentor: Mr. Sumit Miglani. Co-mentor: Dr. Stuti Chug.
