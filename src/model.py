@@ -224,7 +224,7 @@ class EEGEncoder(nn.Module):
 
 # ---------------------------------------------------------------- model ----
 class EEG2CLIP(nn.Module):
-    def __init__(self, cfg, a_hat: np.ndarray, n_subjects: int = 2):
+    def __init__(self, cfg, a_hat: np.ndarray, n_subjects: int = 10):
         super().__init__()
         # input length depends on where the epoch is cropped: the full epoch is
         # 100 samples (-0.2 s .. 0.79 s), and cropping to stimulus onset drops

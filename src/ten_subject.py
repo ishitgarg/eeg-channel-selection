@@ -129,7 +129,6 @@ def main():
         print(f"\nper-subject spread: {min(t1)*100:.2f}% .. {max(t1)*100:.2f}% "
               f"(sd {np.std(t1)*100:.2f} pp)")
         print(f"every subject above chance (0.5%): {all(x > 0.005 for x in t1)}")
-    print("\nreference, 2-subject joint model, same 16 electrodes: 15.68% top-1")
 
 
 if __name__ == "__main__":

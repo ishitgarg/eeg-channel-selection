@@ -24,7 +24,7 @@ def build(cfg=None):
     cfg = cfg or Config()
     ch = load_channels()
     A, L, _ = build_graph(ch, cfg.graph_sigma, cfg.graph_threshold)
-    m = EEG2CLIP(cfg, normalised_adjacency(A), n_subjects=2).to(DEV)
+    m = EEG2CLIP(cfg, normalised_adjacency(A), n_subjects=len(cfg.subjects)).to(DEV)
     return cfg, m, torch.from_numpy(L).to(DEV), ch
 
 

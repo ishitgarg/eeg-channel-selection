@@ -23,10 +23,13 @@ os.environ.setdefault("HF_DEACTIVATE_ASYNC_LOAD", "1")
 # ---------------------------------------------------------------- paths ----
 RAW_DIR = ROOT / "official"
 def _discover_subjects():
-    """Every subject whose 63-channel folder is present on disk."""
-    found = sorted(p.name.split("__")[0] for p in RAW_DIR.glob("sub-*__63_channels")
-                   if p.is_dir())
-    return found or ["sub-01", "sub-02"]
+    """Every THINGS-EEG2 subject available on disk: a raw 63-channel folder in
+    official/ or prepared arrays in data/ (so the raw download can be deleted
+    after data_prep.py). Falls back to all ten subjects of the dataset."""
+    raw = {p.name.split("__")[0] for p in RAW_DIR.glob("sub-*__63_channels") if p.is_dir()}
+    prepared = {p.stem.replace("eeg_train_", "")
+                for p in (ROOT / "data").glob("eeg_train_sub-*.npy")}
+    return sorted(raw | prepared) or [f"sub-{i:02d}" for i in range(1, 11)]
 
 
 # every subject downloaded, in order -- data_prep.py processes all of these
@@ -46,11 +49,9 @@ GEN_DIR = ROOT / "generated"      # generated images per config
 for _d in (DATA_DIR, RUN_DIR, RESULT_DIR, FIG_DIR, GEN_DIR):
     _d.mkdir(exist_ok=True)
 
-# Subjects a run trains on by default. Deliberately NOT auto-expanded when more
-# are downloaded: every result so far is a joint sub-01 + sub-02 model, and
-# silently widening this would make new runs incomparable with old ones. Widen
-# it explicitly (or pass Config(subjects=...)) when you intend that change.
-SUBJECTS = ["sub-01", "sub-02"]
+# Subjects a run trains on by default: all ten participants, as in every
+# reported result. Pass Config(subjects=...) to train on a subset.
+SUBJECTS = list(ALL_SUBJECTS)
 
 # ------------------------------------------------------------ eeg format ----
 # The raw arrays carry 64 rows; the last one ('stim') is a trigger channel,
