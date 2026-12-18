@@ -14,7 +14,7 @@ import json
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Rectangle, Ellipse
+from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Polygon, Rectangle, Ellipse
 import numpy as np
 from PIL import Image
 
@@ -141,7 +141,7 @@ def main():
             color=MUTED)
 
     # ---- stage 1: search --------------------------------------------------
-    panel(ax, 18, 29, 30, 26, "Stage 1 · Learned electrode search")
+    panel(ax, 18, 29, 30, 26, "Learned electrode search")
     head(ax, 25.5, 40.5, 6.0, [blues(0.15 + 0.85 * (g - gate.min()) / np.ptp(gate)) for g in gate],
          [16 if i in sel else 8 for i in range(len(ch))],
          edge=[INK if i in sel else "none" for i in range(len(ch))])
@@ -154,47 +154,58 @@ def main():
     mini_graph(ax, 46.0, 31.3, 0.9)
     ax.text(40.2, 30.6, "scalp graph $L$", ha="center", va="center", fontsize=FS - 1, color=MUTED)
 
-    # ---- encoder ----------------------------------------------------------
-    panel(ax, 51, 29, 48, 26, "Encoder $f$ (same architecture in every stage)")
-    # the mask is the learned gate in the search, all 63 for the teacher, the top 16 for the student
-    blocks = [(52.0, "electrode\nmask", "63×80"), (59.8, "temporal\nconv 1×25", "63×40×40"),
-              (67.6, "graph\nconv ×2", "63×64×40"), (75.4, "attention\nC / S / T", "63×64×40"),
-              (83.2, "transformer\n×4 + subj.", "256"), (91.0, "projection\nto CLIP", "1024")]
-    bw, by, bh = 7.0, 34.5, 14.0
-    for k, (bx, label, shape) in enumerate(blocks):
-        ax.add_patch(FancyBboxPatch((bx, by), bw, bh, boxstyle="round,pad=0,rounding_size=0.6",
-                                    fc=LBLUE, ec=BLUE, lw=0.9))
-        ax.text(bx + bw / 2, by + bh - 2.3, label, ha="center", va="center", fontsize=FS - 1.2,
-                linespacing=1.15)
-        ax.text(bx + bw / 2, by - 1.2, shape, ha="center", va="center", fontsize=FS - 1, color=MUTED)
-        if k:
-            arrow(ax, (bx - 0.8, by + bh / 2 - 2), (bx, by + bh / 2 - 2))
-    cxs = [b[0] + bw / 2 for b in blocks]
-    gy = by + 4.2
-    for r in range(6):   # mask: rows of electrodes, kept ones blue
-        for c in range(4):
-            on = (r * 4 + c) % 3 == 0
-            ax.add_patch(Rectangle((cxs[0] - 2.2 + c * 1.1, gy - 2.6 + r * 0.95), 0.95, 0.8,
-                                   fc=BLUE if on else "#d9d8d2", ec="none"))
-    for k in range(3):   # stacked feature maps
-        ax.add_patch(Rectangle((cxs[1] - 2.4 + k * 0.7, gy - 2.6 + k * 0.7), 3.4, 3.4, fc="white",
-                               ec=BLUE, lw=0.8))
-    mini_graph(ax, cxs[2], gy, 1.3)
-    for k, l in enumerate("CST"):
-        ax.add_patch(Rectangle((cxs[3] - 2.8 + k * 1.95, gy - 0.8), 1.6, 1.6,
-                               fc=blues(0.35 + 0.25 * k), ec="none"))
-        ax.text(cxs[3] - 2.0 + k * 1.95, gy, l, ha="center", va="center", fontsize=FS - 1.5, color="white",
-                weight="bold")
-    for k in range(4):
-        ax.add_patch(FancyBboxPatch((cxs[4] - 2.5, gy - 2.6 + k * 1.35), 5.0, 0.95,
-                                    boxstyle="round,pad=0,rounding_size=0.3", fc=BLUE, ec="none",
-                                    alpha=0.5 + 0.12 * k))
-    vector(ax, cxs[5] - 0.9, gy - 3.0, 1.8, 6.0, seed=3)
+    # ---- encoder: drawn layer by layer, each block is a tensor sized by its shape ----
+    panel(ax, 51, 29, 48, 26, "Encoder $f$ (shared by search, teacher and student)")
+
+    def cub(x, y, w, h, d, rows=None):
+        dx, dy = 0.55 * d, 0.45 * d
+        ax.add_patch(Polygon([(x, y + h), (x + dx, y + h + dy), (x + w + dx, y + h + dy), (x + w, y + h)],
+                             closed=True, fc="#9cc3ee", ec=BLUE, lw=0.8))
+        ax.add_patch(Polygon([(x + w, y), (x + w + dx, y + dy), (x + w + dx, y + h + dy), (x + w, y + h)],
+                             closed=True, fc="#b9d4f3", ec=BLUE, lw=0.8))
+        ax.add_patch(Rectangle((x, y), w, h, fc=LBLUE, ec=BLUE, lw=0.8))
+        if rows:
+            for i, on in enumerate(rows):
+                if not on:
+                    ax.add_patch(Rectangle((x, y + h - (i + 1) * h / len(rows)), w, h / len(rows),
+                                           fc="#d9d8d2", ec="none"))
+            ax.add_patch(Rectangle((x, y), w, h, fc="none", ec=BLUE, lw=0.8))
+        return x + w + dx
+
+    def op(x0, x1, yy, name, detail):
+        arrow(ax, (x0, yy), (x1, yy))
+        ax.text((x0 + x1) / 2, yy + 0.6, name, ha="center", va="bottom", fontsize=FS - 1.6, weight="bold",
+                color=INK, linespacing=1.1)
+        ax.text((x0 + x1) / 2, yy - 0.6, detail, ha="center", va="top", fontsize=FS - 2.0, color=MUTED,
+                linespacing=1.1)
+
+    yc = 42.0      # vertical centre line of the blocks
+    e = cub(52.0, yc - 4.5, 2.8, 9.0, 0.6, rows=[i % 3 != 1 for i in range(9)])
+    ax.text(53.6, yc - 5.4, "63×80", ha="center", va="top", fontsize=FS - 1.5, color=INK)
+    op(e + 0.4, 59.8, yc, "conv", "1×25, 40\n+ pool")
+    e = cub(60.2, yc - 4.5, 2.2, 9.0, 2.6)
+    ax.text(62.0, yc - 5.4, "63×40×40", ha="center", va="top", fontsize=FS - 1.5, color=INK)
+    op(e + 0.5, 69.6, yc, "graph\nconv ×2", "Â·H·W\n→ 64")
+    e = cub(70.0, yc - 4.5, 2.2, 9.0, 3.0)
+    ax.text(71.9, yc - 5.4, "63×64×40", ha="center", va="top", fontsize=FS - 1.5, color=INK)
+    op(e + 0.5, 79.4, yc, "attention", "channel,\nspatial,\ntemporal")
+    e = cub(79.8, yc - 4.5, 2.2, 9.0, 3.0)
+    ax.text(81.7, yc - 5.4, "63×64×40", ha="center", va="top", fontsize=FS - 1.5, color=INK)
+    op(e + 0.5, 89.0, yc, "linear +\ntransf. ×4", "8 heads")
+    e = cub(89.4, yc - 1.4, 3.6, 2.8, 0.5)
+    ax.text(91.4, yc - 2.3, "40×256", ha="center", va="top", fontsize=FS - 1.5, color=INK)
+    op(e + 0.4, 96.6, yc, "pool +\nMLP", "")
+    for k in range(9):
+        ax.add_patch(Rectangle((96.9, yc - 4.0 + k * 0.9), 1.2, 0.9,
+                               fc="#eb6834" if k % 3 else "#fbe9e1", ec="white", lw=0.3))
+    ax.text(97.5, yc - 4.6, "1024", ha="center", va="top", fontsize=FS - 1.5, color=INK)
+    ax.text(51.8, 31.0, "grey rows: electrodes switched off by the gate; the mask is applied again after every layer",
+            ha="left", va="center", fontsize=FS - 1.8, color=MUTED, style="italic")
     arrow(ax, (16.2, 42), (18.0, 42))
     arrow(ax, (48.0, 42), (51.0, 42), color=BLUE)
 
-    # ---- stages 2-3: distillation -----------------------------------------
-    panel(ax, 1, 1, 62, 25.5, "Stages 2–3 · Teacher → student distillation")
+    # ---- teacher and student: distillation -----------------------------------------
+    panel(ax, 1, 1, 62, 25.5, "Teacher → student distillation")
     head(ax, 7.0, 18.0, 4.2, [INK] * len(ch), [6] * len(ch))
     box(ax, 13.0, 15.0, 12.5, 6.0, "teacher $f_T$\n63 electrodes\ntrained first,\nthen frozen", fc=LGRAY, ec=GRAY, fs=FS - 1)
     head(ax, 7.0, 7.2, 4.2, sel_col, [10 if i in sel else 5 for i in range(len(ch))])
