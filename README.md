@@ -71,7 +71,7 @@ Not in the repository (too large; recreated by the scripts): `official/` raw THI
 Tested on Windows 11, Python 3.12, one RTX 4050 (6 GB).
 
 ```bash
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+pip install torch==2.13.0 torchvision==0.28.0 --index-url https://download.pytorch.org/whl/cu126
 pip install -r requirements.txt
 cd src
 ```
